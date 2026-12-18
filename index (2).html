@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ENGINEERING MATILLION — The Materials Dive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --krill-color: #ff4d6d;
+    --krill-glow: rgba(255, 77, 109, 0.78);
+    --cyan: #5ce1e6;
+    --pink: #ff6b9d;
+    --panel: rgba(9, 19, 36, 0.9);
+    --panel-border: rgba(92, 225, 230, 0.34);
+    --text: #eef6ff;
+    --muted: #98b4cc;
+    --cam-y: 0px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #020812; color: var(--text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .pixel { font-family: 'Press Start 2P', monospace; }
+
+  /* ===== KRILLION VERTICAL SCROLLING OCEAN WORLD ===== */
+  .ocean-viewport {
+    position: fixed; inset: 0; overflow: hidden; z-index: 0;
+    background: #020812;
+  }
+  .ocean-world {
+    position: absolute; top: 0; left: 0; width: 100%; height: 6400px;
+    background: linear-gradient(180deg,
+      #7ec8e3 0px,
+      #c6ecfa 220px,
+      #1a5c83 222px,
+      #0e3b5c 700px,
+      #082138 1600px,
+      #041222 2800px,
+      #020914 4400px,
+      #010409 6400px);
+    transform: translateY(calc(var(--cam-y) * -1));
+    transition: transform 1.85s cubic-bezier(0.22, 0.9, 0.3, 1);
+    will-change: transform;
+  }
+  .sun {
+    position: absolute; top: 28px; right: 8%; width: 72px; height: 72px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff8c9 35%, #ffd166 72%, rgba(255,209,102,0) 100%);
+    box-shadow: 0 0 38px rgba(255, 224, 130, 0.85);
+  }
+  .cloud {
+    position: absolute; height: 18px; background: #fff;
+    box-shadow: 16px -8px 0 #fff, 34px -4px 0 #fff, 52px 4px 0 #fff, -14px 6px 0 #fff;
+    opacity: 0.9; animation: cloudDrift 46s linear infinite;
+  }
+  .cloud.c1 { top: 52px; left: -120px; width: 62px; }
+  .cloud.c2 { top: 96px; left: -240px; width: 46px; animation-duration: 58s; animation-delay: -20s; }
+  @keyframes cloudDrift {
+    from { transform: translateX(-140px); }
+    to { transform: translateX(calc(100vw + 220px)); }
+  }
+  .boat {
+    position: absolute; top: 184px; left: 22%; width: 92px; height: 40px;
+    animation: boatBob 3.2s ease-in-out infinite;
+  }
+  .boat-hull {
+    position: absolute; bottom: 0; left: 6px; width: 80px; height: 17px;
+    background: #0d1b2a; clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+  }
+  .boat-cabin { position: absolute; bottom: 15px; left: 26px; width: 28px; height: 13px; background: #162e47; }
+  .boat-flag {
+    position: absolute; top: 0; left: 42px; width: 18px; height: 10px;
+    background: var(--krill-color); box-shadow: 0 0 10px var(--krill-glow);
+  }
+  @keyframes boatBob {
+    0%, 100% { transform: translateY(0) rotate(-1deg); }
+    50% { transform: translateY(-5px) rotate(1.2deg); }
+  }
+
+  /* Depth zone dashed lines inside scrolling world */
+  .zone-line {
+    position: absolute; left: 0; right: 64px; height: 1px;
+    border-top: 1px dashed rgba(92, 225, 230, 0.22);
+    display: flex; justify-content: flex-end; align-items: center;
+    padding-right: 14px;
+    font-family: 'Press Start 2P', monospace; font-size: 9px;
+    color: rgba(152, 180, 204, 0.58);
+  }
+  .zone-line span { background: rgba(4, 15, 28, 0.72); padding: 2px 6px; border-radius: 4px; }
+
+  /* Right-edge depth ruler inside scrolling world */
+  .world-ruler {
+    position: absolute; top: 222px; right: 0; bottom: 0; width: 58px;
+    border-left: 1px solid rgba(92, 225, 230, 0.25);
+  }
+  .ruler-tick {
+    position: absolute; right: 0; width: 52px;
+    border-top: 1px solid rgba(92, 225, 230, 0.35);
+    font-family: 'Press Start 2P', monospace; font-size: 8px;
+    color: rgba(152, 180, 204, 0.65); padding: 3px 6px 0 0; text-align: right;
+  }
+
+  /* Scanlines */
+  .scanlines {
+    position: fixed; inset: 0; z-index: 4; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 3px);
+  }
+
+  /* FX layer for bubbles & sinking pill */
+  .fx-layer { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+  .bubble {
+    position: absolute; border-radius: 50%;
+    border: 1.5px solid rgba(210, 248, 255, 0.85);
+    background: rgba(92, 225, 230, 0.18);
+    animation: bubbleUp 1.5s linear forwards;
+  }
+  @keyframes bubbleUp {
+    0% { transform: translate(0, 0) scale(0.7); opacity: 0.9; }
+    100% { transform: translate(var(--dx, 0px), -260px) scale(1.1); opacity: 0; }
+  }
+
+  /* Krill swimmer */
+  .diver {
+    position: fixed; left: 50%; top: 52%; z-index: 16; pointer-events: none;
+    transform: translate(-110px, -20px);
+    transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .diver.diving { transform: translate(-20px, 42px) rotate(18deg) scale(1.08); }
+  .diver.landed { transform: translate(-125px, -34px) rotate(-6deg); }
+  .diver-tag {
+    font-family: 'Press Start 2P', monospace; font-size: 8px; color: #fff;
+    background: rgba(5, 14, 26, 0.85); border: 1px solid var(--krill-color);
+    padding: 3px 6px; border-radius: 4px; margin-bottom: 3px;
+    box-shadow: 0 0 10px var(--krill-glow);
+  }
+  .krill-svg {
+    width: 68px; height: 48px;
+    filter: drop-shadow(0 0 12px var(--krill-glow));
+    animation: krillBob 2.4s ease-in-out infinite;
+  }
+  @keyframes krillBob {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-7px) rotate(3deg); }
+  }
+
+  /* ===== TOP KRILLION HUD ===== */
+  .hud-bar {
+    position: fixed; top: 14px; left: 16px; right: 16px; z-index: 20;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    pointer-events: none;
+  }
+  .hud-box {
+    pointer-events: auto;
+    background: rgba(7, 16, 30, 0.86); border: 1px solid rgba(92, 225, 230, 0.35);
+    border-radius: 10px; padding: 8px 14px; min-width: 110px;
+  }
+  .hud-label { font-size: 9px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+  .hud-val { font-family: 'Press Start 2P', monospace; font-size: 14px; color: #fff; margin-top: 4px; }
+  .progress-dots {
+    display: flex; gap: 5px; align-items: center; justify-content: center;
+    background: rgba(7, 16, 30, 0.8); padding: 8px 12px; border-radius: 10px;
+    border: 1px solid rgba(92, 225, 230, 0.25);
+  }
+  .p-dot { width: 10px; height: 10px; border-radius: 2px; background: rgba(255,255,255,0.18); }
+  .p-dot.done { background: var(--cyan); }
+  .p-dot.curr { background: var(--pink); box-shadow: 0 0 8px var(--pink); }
+
+  /* ===== OVERLAY SCREENS ===== */
+  .screen-center {
+    position: fixed; inset: 0; z-index: 18;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 76px 18px 92px; overflow-y: auto;
+  }
+  .card {
+    width: min(820px, 100%);
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 16px; padding: 22px;
+    box-shadow: 0 20px 52px rgba(0,0,0,0.58);
+    backdrop-filter: blur(8px);
+  }
+  .prompt-card {
+    width: min(680px, 100%);
+    background: rgba(9, 20, 38, 0.92); border: 1px solid rgba(92, 225, 230, 0.4);
+    border-radius: 14px; padding: 22px 24px;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.65);
+    text-align: left;
+  }
+  .diagram-box {
+    margin-top: 14px; background: rgba(4, 12, 24, 0.92);
+    border: 1px solid rgba(92, 225, 230, 0.28); border-radius: 10px;
+    padding: 10px; text-align: center;
+  }
+  .diagram-box svg { max-width: 100%; height: auto; max-height: 205px; }
+
+  /* Krillion sinking pill & centered tier reveal (open ocean, no box) */
+  .sink-pill {
+    font-family: 'Press Start 2P', monospace; font-size: 13px; color: #fff;
+    background: rgba(8, 22, 42, 0.92); border: 2px solid var(--cyan);
+    padding: 10px 18px; border-radius: 999px;
+    box-shadow: 0 0 24px rgba(92, 225, 230, 0.55);
+  }
+  .reveal-block {
+    text-align: center; max-width: 640px;
+    animation: revealIn 0.45s ease-out forwards;
+  }
+  @keyframes revealIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .tier-title {
+    font-family: 'Press Start 2P', monospace; font-size: clamp(20px, 3.6vw, 32px);
+    color: var(--cyan); text-shadow: 0 0 24px rgba(92, 225, 230, 0.65);
+    margin: 0 0 10px;
+  }
+  .exp-box {
+    margin-top: 14px; background: rgba(6, 17, 32, 0.86);
+    border: 1px solid rgba(92, 225, 230, 0.3); border-radius: 12px;
+    padding: 12px 16px; font-size: 13.5px; line-height: 1.45; color: #d8ebff;
+    text-align: left;
+  }
+
+  /* Bottom Krillion dock (Input bar OR DESCEND button) */
+  .bottom-dock {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 22; width: min(680px, calc(100% - 28px));
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .timer-ring {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid var(--cyan); background: rgba(5, 14, 28, 0.9);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Press Start 2P', monospace; font-size: 11px; color: var(--cyan);
+  }
+  .dock-input {
+    flex: 1; background: rgba(5, 14, 28, 0.92);
+    border: 2px solid rgba(92, 225, 230, 0.55); border-radius: 10px;
+    padding: 13px 15px; color: #fff; font-size: 15px; font-family: inherit;
+  }
+  .btn-dive {
+    border: none; border-radius: 10px; padding: 14px 22px;
+    background: linear-gradient(90deg, var(--pink), var(--krill-color));
+    color: #fff; font-family: 'Press Start 2P', monospace; font-size: 12px;
+    cursor: pointer; box-shadow: 0 6px 22px var(--krill-glow);
+  }
+  .btn-descend {
+    border: 2px solid var(--pink); border-radius: 10px; padding: 14px 32px;
+    background: rgba(10, 20, 36, 0.92); color: #fff;
+    font-family: 'Press Start 2P', monospace; font-size: 12px;
+    cursor: pointer; box-shadow: 0 0 22px rgba(255, 107, 157, 0.45);
+  }
+  .btn-descend:hover, .btn-dive:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .btn-sec {
+    border: 1px solid rgba(92, 225, 230, 0.45); border-radius: 9px; padding: 9px 13px;
+    background: rgba(10, 24, 42, 0.9); color: var(--cyan); cursor: pointer; font-weight: 600;
+  }
+
+  /* Customizer controls */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  label.lbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 5px; }
+  input[type="text"], select {
+    width: 100%; background: rgba(4, 12, 24, 0.92); border: 1px solid rgba(92, 225, 230, 0.35);
+    border-radius: 9px; padding: 9px 11px; color: #fff; font-family: inherit; font-size: 14px;
+  }
+  .swatches { display: flex; gap: 9px; flex-wrap: wrap; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); cursor: pointer; }
+  .swatch.active { border-color: #fff; transform: scale(1.16); box-shadow: 0 0 12px #fff; }
+  .chips { display: flex; gap: 7px; flex-wrap: wrap; }
+  .chip {
+    background: rgba(12, 28, 48, 0.85); border: 1px solid rgba(92, 225, 230, 0.3);
+    color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+  }
+  .chip.active { border-color: var(--cyan); background: rgba(92, 225, 230, 0.22); }
+
+  .hidden { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="ocean-viewport">
+    <div class="ocean-world" id="oceanWorld">
+      <div class="sun"></div>
+      <div class="cloud c1"></div>
+      <div class="cloud c2"></div>
+      <div class="boat">
+        <div class="boat-flag"></div>
+        <div class="boat-cabin"></div>
+        <div class="boat-hull"></div>
+      </div>
+      <div class="world-ruler" id="worldRuler"></div>
+      <div id="zoneLines"></div>
+    </div>
+  </div>
+  <div class="scanlines"></div>
+  <div class="fx-layer" id="fxLayer"></div>
+
+  <div class="diver hidden" id="diver">
+    <div class="diver-tag" id="diverTag">KRILL</div>
+    <div id="diverSvg"></div>
+  </div>
+
+  <!-- Top HUD -->
+  <div class="hud-bar hidden" id="hudBar">
+    <div class="hud-box">
+      <div class="hud-label">DEPTH</div>
+      <div class="hud-val" id="hudDepth">0m</div>
+    </div>
+    <div class="progress-dots" id="progressDots"></div>
+    <div class="hud-box" style="text-align:right;">
+      <div class="hud-label">SCORE</div>
+      <div class="hud-val" id="hudScore">0</div>
+    </div>
+  </div>
+
+  <!-- Start / Customizer -->
+  <div class="screen-center" id="landingScreen">
+    <div class="card">
+      <h1 class="pixel" style="margin:0 0 14px; font-size:clamp(16px,2.6vw,24px); text-shadow:3px 0 var(--pink), -3px 0 var(--cyan);">ENGINEERING MATILLION</h1>
+      <div class="grid-2">
+        <div>
+          <label class="lbl">Krill Username</label>
+          <input id="usernameInput" type="text" maxlength="16" placeholder="e.g. Tyla" />
+          <label class="lbl" style="margin-top:12px;">Krill Colour</label>
+          <div class="swatches" id="swatchRow"></div>
+          <label class="lbl" style="margin-top:12px;">Accessory</label>
+          <div class="chips" id="accChips"></div>
+        </div>
+        <div>
+          <div style="display:flex; align-items:center; gap:14px; background:rgba(4,12,24,0.8); border:1px dashed rgba(92,225,230,0.35); border-radius:10px; padding:12px; margin-bottom:12px;">
+            <div id="previewSvg"></div>
+            <div>
+              <div class="pixel" style="font-size:11px;" id="previewName">KRILL</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:5px;">51 unique MAAE 2700 questions · inline SVG graphs · Krillion vertical dive</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="lbl">Questions</label>
+              <select id="qCountSelect">
+                <option value="5">5</option>
+                <option value="7" selected>7 (Krillion)</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="25">25</option>
+                <option value="51">All 51</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Difficulty</label>
+              <select id="diffSelect">
+                <option value="mixed" selected>Mixed</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <label class="lbl">Chapter / Topic</label>
+              <select id="topicSelect"><option value="all" selected>All Topics</option></select>
+            </div>
+            <div>
+              <label class="lbl">Timer</label>
+              <select id="timerSelect">
+                <option value="25" selected>25s Krillion</option>
+                <option value="0">Unlimited</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px; display:flex; gap:10px;">
+        <button class="btn-dive" id="startBtn" style="flex:1;">▼ BEGIN DESCENT ▼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Prompt Screen -->
+  <div class="screen-center hidden" id="promptScreen">
+    <div class="prompt-card">
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--pink); margin-bottom:8px;" class="pixel">
+        <span id="promptNum">PROMPT 1 OF 7</span>
+        <span id="promptMeta" style="color:var(--cyan);">TOPIC</span>
+      </div>
+      <div id="promptText" style="font-size:clamp(17px,2.3vw,22px); font-weight:600; line-height:1.4;"></div>
+      <div class="diagram-box hidden" id="diagramBox"></div>
+    </div>
+  </div>
+
+  <!-- Sinking Animation Overlay -->
+  <div class="screen-center hidden" id="sinkingScreen">
+    <div class="sink-pill" id="sinkPill">"ANSWER" ▼</div>
+  </div>
+
+  <!-- Landed Reveal Screen (stays until user clicks DESCEND) -->
+  <div class="screen-center hidden" id="revealScreen">
+    <div class="reveal-block">
+      <h2 class="tier-title" id="tierTitle">DEEP CUT</h2>
+      <div style="font-size:15px; color:#fff; margin-bottom:6px;" id="revealUserAns">"—"</div>
+      <div class="pixel" style="font-size:12px; color:var(--cyan);" id="revealPts">+100 PTS · sink 250m</div>
+      <div class="exp-box" id="revealExp"></div>
+    </div>
+  </div>
+
+  <!-- Results Screen -->
+  <div class="screen-center hidden" id="resultsScreen">
+    <div class="card" style="max-height:82vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+        <div>
+          <div class="pixel" style="font-size:10px; color:var(--cyan);">DIVE COMPLETE</div>
+          <h2 class="pixel" style="font-size:22px; margin:8px 0 4px;" id="resScore">0 PTS</h2>
+          <div style="font-size:13px; color:var(--muted);" id="resSummary"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-dive" id="copyBtn" style="padding:11px 14px; font-size:10px;">COPY RESULT</button>
+          <button class="btn-sec" id="againBtn">KEEP DIVING ∞</button>
+          <button class="btn-sec" id="homeBtn">CUSTOMIZE</button>
+        </div>
+      </div>
+      <div id="diveLog" style="display:grid; gap:8px; margin-top:14px;"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Krillion Input Dock -->
+  <div class="bottom-dock hidden" id="inputDock">
+    <div class="timer-ring" id="timerRing">25</div>
+    <input class="dock-input" id="answerInput" type="text" placeholder="type one answer..." autocomplete="off" />
+    <button class="btn-dive" id="diveBtn">DIVE</button>
+  </div>
+
+  <!-- Bottom Krillion DESCEND Dock -->
+  <div class="bottom-dock hidden" id="descendDock">
+    <button class="btn-descend" id="descendBtn">DESCEND ▼</button>
+  </div>
+
+<script>
+(() => {
+  const BANK = [{"id": 1, "topic": "Crystal Structures & Planes", "diff": "easy", "type": "Concept", "q": "Which cubic crystal structure has an Atomic Packing Factor (APF) of 0.74 and coordination number 12?", "a": "fcc", "alt": ["face centered cubic", "face-centered cubic"], "exp": "FCC (e.g., Cu, Al, Au, Ni) is close-packed with 4 atoms/unit cell, CN = 12, and APF = 0.74."}, {"id": 2, "topic": "Crystal Structures & Planes", "diff": "easy", "type": "Concept", "q": "How many atoms are contained inside a single Body-Centered Cubic (BCC) unit cell?", "a": "2", "alt": ["two"], "exp": "8 corner atoms × (1/8) + 1 center atom = 2 atoms per BCC unit cell."}, {"id": 3, "topic": "Crystal Structures & Planes", "diff": "easy", "type": "Concept", "q": "What is the coordination number of a Simple Cubic (SC) crystal structure?", "a": "6", "alt": ["six"], "exp": "Each atom in a simple cubic lattice touches 6 nearest neighbors along ±x, ±y, ±z."}, {"id": 4, "topic": "Crystal Structures & Planes", "diff": "medium", "type": "Concept", "q": "What is the Atomic Packing Factor (APF) of a Body-Centered Cubic (BCC) unit cell?", "a": "0.68", "alt": ["68%", "0.68"], "exp": "BCC has APF = 0.68 (less densely packed than FCC/HCP at 0.74)."}, {"id": 5, "topic": "Crystal Structures & Planes", "diff": "easy", "type": "Concept", "q": "What bracket notation represents a family of equivalent crystallographic planes?", "a": "{hkl}", "alt": ["curly braces", "curly brackets", "{h k l}"], "exp": "From Lec 6: (hkl) is a specific plane, {hkl} is a family of planes, [uvw] is a direction, <uvw> is a family of directions."}, {"id": 6, "topic": "Crystal Structures & Planes", "diff": "easy", "type": "Concept", "q": "What bracket notation represents a family of equivalent crystallographic directions?", "a": "<uvw>", "alt": ["angle brackets", "<u v w>"], "exp": "Angle brackets <uvw> denote a family of crystallographically equivalent directions."}, {"id": 7, "topic": "Crystal Structures & Planes", "diff": "medium", "type": "Visual ID", "svg": "millerPlane110", "q": "Identify the Miller indices of the shaded crystallographic plane (intercepts: a=1, b=1, c=∞).", "a": "(110)", "alt": ["110", "(1 1 0)"], "exp": "Reciprocals of (1, 1, ∞) are (1, 1, 0) → (110) plane."}, {"id": 8, "topic": "Crystal Structures & Planes", "diff": "medium", "type": "Theory", "q": "In a cubic crystal system, if a plane (hkl) and a direction [uvw] have the same indices, what is the angle between them?", "a": "90 degrees", "alt": ["perpendicular", "90", "90 deg", "orthogonal"], "exp": "From Lec 6: For a cubic system, a plane and direction with identical Miller indices are perpendicular."}, {"id": 9, "topic": "Crystal Structures & Planes", "diff": "medium", "type": "Theory", "q": "Slip (plastic deformation) in metals occurs on planes with the highest ___ density and directions with the highest ___ density.", "a": "planar and linear", "alt": ["planar linear", "atomic", "closest packed"], "exp": "From Lec 6: Slip prefers closest-packed planes (highest PD) and closest-packed directions (highest LD)."}, {"id": 10, "topic": "Crystal Structures & Planes", "diff": "hard", "type": "Concept", "q": "For FCC metals, what is the primary close-packed slip plane family?", "a": "{111}", "alt": ["(111)", "111"], "exp": "From Lec 6: FCC slip systems are {111} planes with <110> directions."}, {"id": 11, "topic": "Crystal Structures & Planes", "diff": "hard", "type": "Concept", "q": "For BCC metals, what is the primary close-packed slip direction family?", "a": "<111>", "alt": ["[111]", "111"], "exp": "From Lec 6: BCC slip occurs along <111> body-diagonal directions (e.g., on (110) or (101) planes)."}, {"id": 12, "topic": "Crystal Structures & Planes", "diff": "medium", "type": "If You Change This", "q": "If a single crystal is anisotropic, does its elastic modulus depend on crystallographic direction?", "a": "yes", "alt": ["true", "it depends"], "exp": "Anisotropic materials have direction-dependent properties because atomic spacing/LD varies with direction."}, {"id": 13, "topic": "Imperfections & Diffusion", "diff": "easy", "type": "Defect ID", "svg": "defects", "q": "Look at the diagram: what point defect is formed when a host atom is missing from its normal lattice site?", "a": "vacancy", "alt": ["vacancies"], "exp": "A vacancy is an unoccupied lattice site; equilibrium vacancy concentration rises exponentially with T."}, {"id": 14, "topic": "Imperfections & Diffusion", "diff": "easy", "type": "Defect ID", "svg": "defects", "q": "Look at the diagram: what point defect is formed when a small atom squeezes into a space between host lattice atoms?", "a": "interstitial", "alt": ["interstitial impurity", "self interstitial"], "exp": "Interstitial atoms occupy voids between host atoms (e.g., C in Fe)."}, {"id": 15, "topic": "Imperfections & Diffusion", "diff": "medium", "type": "If You Change This", "q": "In N_v/N = exp(-Q_v / kT), if temperature T increases, what happens to the equilibrium number of vacancies?", "a": "increases", "alt": ["rises", "goes up", "higher", "increases exponentially"], "exp": "Higher thermal energy exponentially increases equilibrium vacancy concentration."}, {"id": 16, "topic": "Imperfections & Diffusion", "diff": "medium", "type": "Theory", "q": "Which ionic point defect pair maintains charge neutrality via one cation vacancy and one anion vacancy?", "a": "schottky", "alt": ["schottky defect"], "exp": "A Schottky defect is a paired cation + anion vacancy (common in NaCl-type ceramics)."}, {"id": 17, "topic": "Imperfections & Diffusion", "diff": "medium", "type": "Theory", "q": "Which ionic point defect occurs when a cation leaves its normal site and moves into an interstitial site?", "a": "frenkel", "alt": ["frenkel defect"], "exp": "A Frenkel defect is a cation-vacancy + cation-interstitial pair."}, {"id": 18, "topic": "Imperfections & Diffusion", "diff": "easy", "type": "Concept", "q": "In Fick's First Law (steady-state diffusion), atoms diffuse from higher concentration to ___ concentration.", "a": "lower", "alt": ["low", "smaller"], "exp": "J = -D (dC/dx): flux flows down the concentration gradient."}, {"id": 19, "topic": "Imperfections & Diffusion", "diff": "medium", "type": "If You Change This", "q": "Why is interstitial diffusion (e.g., C in Fe) much faster than vacancy/substitutional diffusion?", "a": "smaller atoms and more empty sites", "alt": ["no vacancy needed", "more interstitial sites", "smaller atom", "lower activation energy"], "exp": "Interstitial atoms are smaller and almost all adjacent interstitial sites are empty, giving lower Q_d."}, {"id": 20, "topic": "Imperfections & Diffusion", "diff": "medium", "type": "Theory", "q": "Between grain-boundary diffusion and bulk lattice diffusion at moderate temperature, which is faster?", "a": "grain boundary", "alt": ["grain boundary diffusion", "boundaries"], "exp": "Grain boundaries have looser atomic packing, creating fast short-circuit diffusion paths."}, {"id": 21, "topic": "Mechanical Properties & Strengthening", "diff": "easy", "type": "Graph Analysis", "svg": "stressStrain", "q": "On the stress-strain curve shown, what is the slope of the initial linear elastic region called?", "a": "youngs modulus", "alt": ["modulus of elasticity", "elastic modulus", "young modulus", "e"], "exp": "Hooke's law: σ = Eε, where E (Young's modulus) is the linear elastic slope."}, {"id": 22, "topic": "Mechanical Properties & Strengthening", "diff": "easy", "type": "If You Change This", "svg": "stressStrain", "q": "As temperature increases, what generally happens to the elastic modulus E of a metal?", "a": "decreases", "alt": ["drops", "falls", "lower", "reduces"], "exp": "Increased thermal vibration weakens interatomic bond stiffness, lowering E."}, {"id": 23, "topic": "Mechanical Properties & Strengthening", "diff": "medium", "type": "Concept", "q": "What term describes materials with a negative Poisson's ratio that expand laterally when stretched?", "a": "auxetics", "alt": ["auxetic", "auxetic materials"], "exp": "Normal materials contract laterally (0 < ν ≤ 0.5); auxetics have ν < 0."}, {"id": 24, "topic": "Mechanical Properties & Strengthening", "diff": "easy", "type": "Graph Analysis", "svg": "hallPetch", "q": "According to the Hall-Petch plot shown, as grain diameter d decreases, yield strength σ_y ___.", "a": "increases", "alt": ["rises", "goes up", "higher"], "exp": "σ_y = σ_0 + k_y d^(-1/2): smaller grains create more grain boundaries that block dislocation motion."}, {"id": 25, "topic": "Mechanical Properties & Strengthening", "diff": "easy", "type": "Defect ID", "svg": "dislocationPileup", "q": "In the diagram, why do dislocations pile up at a grain boundary?", "a": "grain misorientation", "alt": ["slip plane changes direction", "barrier", "slip plane ends", "orientation change"], "exp": "Adjacent grains have different crystallographic orientations, forcing dislocations to change slip direction."}, {"id": 26, "topic": "Mechanical Properties & Strengthening", "diff": "medium", "type": "Concept", "q": "Which dislocation type has its Burgers vector perpendicular to the dislocation line?", "a": "edge", "alt": ["edge dislocation"], "exp": "Edge dislocation: b ⊥ line. Screw dislocation: b ∥ line."}, {"id": 27, "topic": "Mechanical Properties & Strengthening", "diff": "hard", "type": "Concept", "q": "Which dislocation type has its Burgers vector parallel to the dislocation line?", "a": "screw", "alt": ["screw dislocation"], "exp": "Screw dislocations have b parallel to the dislocation line and can cross-slip easily."}, {"id": 28, "topic": "Mechanical Properties & Strengthening", "diff": "medium", "type": "If You Change This", "q": "If you heavily cold-work (strain-harden) a metal, what happens to its ductility?", "a": "decreases", "alt": ["drops", "falls", "lower", "reduces"], "exp": "Cold work increases dislocation density → higher yield/tensile strength, but lower ductility."}, {"id": 29, "topic": "Mechanical Properties & Strengthening", "diff": "medium", "type": "Theory", "q": "What is the main strengthening mechanism that distinguishes heat-treatable alloys from non-heat-treatable alloys?", "a": "precipitation hardening", "alt": ["age hardening"], "exp": "Heat-treatable alloys (like 2xxx/7xxx Al) form fine precipitates via solutionize → quench → age."}, {"id": 30, "topic": "Failure, Fatigue & Creep", "diff": "easy", "type": "Graph Analysis", "svg": "snCurve", "q": "Look at the S-N fatigue plot: which material displays a flat endurance (fatigue) limit?", "a": "1045 steel", "alt": ["steel", "ferrous alloy", "carbon steel"], "exp": "Steels/ferrous alloys flatten out at a fatigue limit; aluminum alloys keep sloping downward."}, {"id": 31, "topic": "Failure, Fatigue & Creep", "diff": "easy", "type": "Case Study", "q": "In the Titanic disaster, cold Atlantic water caused the hull steel to fracture brittlely due to a high ___ temperature.", "a": "ductile to brittle transition", "alt": ["dbtt", "transition", "transition temperature"], "exp": "BCC steels can transition from ductile to brittle below their DBTT."}, {"id": 32, "topic": "Failure, Fatigue & Creep", "diff": "easy", "type": "Case Study", "q": "In the Challenger disaster, cold launch temperatures caused the rubber O-rings to lose ___.", "a": "flexibility", "alt": ["elasticity", "resilience", "compliance"], "exp": "Below their glass transition / cold limit, elastomers stiffen and fail to seal."}, {"id": 33, "topic": "Failure, Fatigue & Creep", "diff": "medium", "type": "Theory", "q": "When specimen thickness is much larger than crack size, fracture toughness reaches a minimum constant value under ___ strain.", "a": "plane strain", "alt": ["plane", "k1c"], "exp": "Plane-strain fracture toughness K_Ic is the conservative, thickness-independent design value."}, {"id": 34, "topic": "Failure, Fatigue & Creep", "diff": "medium", "type": "Concept", "q": "What macroscopic concentric rings on a fatigue fracture surface mark pauses in crack growth?", "a": "beach marks", "alt": ["clamshell marks", "arrest marks"], "exp": "Beachmarks (clamshell marks) are visible to the naked eye; striations are microscopic."}, {"id": 35, "topic": "Failure, Fatigue & Creep", "diff": "hard", "type": "Graph Analysis", "svg": "creepCurve", "q": "Look at the creep curve: which stage has a nearly constant minimum creep rate?", "a": "secondary", "alt": ["secondary creep", "stage 2", "steady state", "steady-state"], "exp": "In secondary (steady-state) creep, strain hardening balances thermal recovery."}, {"id": 36, "topic": "Failure, Fatigue & Creep", "diff": "medium", "type": "If You Change This", "q": "If you polish a machined steel shaft to a mirror finish, does its fatigue life increase or decrease?", "a": "increases", "alt": ["improves", "higher", "rises"], "exp": "Removing surface scratches eliminates stress concentrators where fatigue cracks initiate."}, {"id": 37, "topic": "Phase Diagrams & Steels", "diff": "easy", "type": "Phase Diagram", "svg": "fe3c", "q": "Using the Fe-Fe3C phase diagram shown, what is the eutectoid temperature?", "a": "727c", "alt": ["727", "727 c", "727°c"], "exp": "At 727°C and 0.76 wt% C, solid austenite (γ) transforms to α-ferrite + Fe3C (pearlite)."}, {"id": 38, "topic": "Phase Diagrams & Steels", "diff": "medium", "type": "Phase Diagram", "svg": "fe3c", "q": "Using the Fe-Fe3C phase diagram shown, what is the maximum carbon solubility (wt% C) in α-ferrite at 727°C?", "a": "0.022", "alt": ["0.022%", "0.022 wt%", "0.022 wt% c"], "exp": "BCC α-ferrite has very small interstitial sites, limiting carbon solubility to 0.022 wt% C at 727°C."}, {"id": 39, "topic": "Phase Diagrams & Steels", "diff": "medium", "type": "Phase Diagram", "svg": "fe3c", "q": "Using the Fe-Fe3C phase diagram shown, what is the eutectoid composition (wt% C)?", "a": "0.76", "alt": ["0.76%", "0.76 wt%", "0.76 wt% c"], "exp": "A 0.76 wt% C steel cooled slowly through 727°C forms 100% pearlite."}, {"id": 40, "topic": "Phase Diagrams & Steels", "diff": "easy", "type": "Phase Diagram", "svg": "eutecticPbSn", "q": "Look at the Pb-Sn eutectic phase diagram: what single phase transforms into α + β at 183°C and 61.9 wt% Sn?", "a": "liquid", "alt": ["l", "liquid phase"], "exp": "Eutectic reaction: L → α + β at T_E = 183°C, C_E = 61.9 wt% Sn."}, {"id": 41, "topic": "Phase Diagrams & Steels", "diff": "medium", "type": "Graph Analysis", "svg": "ttt", "q": "Look at the isothermal TTT diagram: what phase exists to the left of the red transformation-start curve?", "a": "austenite", "alt": ["unstable austenite", "gamma"], "exp": "To the left of the start curve, austenite has not yet begun transforming."}, {"id": 42, "topic": "Phase Diagrams & Steels", "diff": "medium", "type": "Graph Analysis", "svg": "ttt", "q": "Unlike an isothermal TTT diagram, which diagram tracks steel transformations during continuous cooling?", "a": "cct", "alt": ["continuous cooling transformation", "cct diagram"], "exp": "CCT (Continuous Cooling Transformation) diagrams are used for real-world quenching/cooling."}, {"id": 43, "topic": "Phase Diagrams & Steels", "diff": "hard", "type": "Theory", "q": "Is martensite formed by carbon diffusion or by a diffusionless shear transformation?", "a": "diffusionless", "alt": ["shear", "diffusionless shear", "no diffusion"], "exp": "Rapid quenching traps carbon in BCT martensite via an instantaneous diffusionless shear."}, {"id": 44, "topic": "Phase Diagrams & Steels", "diff": "medium", "type": "Microstructure ID", "svg": "spheroidite", "q": "Identify the steel microstructure shown: rounded Fe3C spheres dispersed in a soft α-ferrite matrix.", "a": "spheroidite", "alt": ["spheroidized steel"], "exp": "Spheroidite is the softest, most ductile steel microstructure (heated just below 727°C for hours)."}, {"id": 45, "topic": "Phase Diagrams & Steels", "diff": "medium", "type": "Case Study", "q": "Why must 2017 aluminum rivets be refrigerated before driving?", "a": "prevent natural aging", "alt": ["delay aging", "stop precipitation hardening", "keep soft"], "exp": "Refrigeration suppresses room-temperature (T4) precipitation hardening so rivets stay ductile."}, {"id": 46, "topic": "Ceramics, Polymers & Composites", "diff": "easy", "type": "Concept", "q": "Why are ceramics much stronger in compression than in tension?", "a": "flaws open in tension", "alt": ["microcracks", "brittle cracks", "cracks propagate in tension", "flaws"], "exp": "Pre-existing microcracks/flaws open and propagate rapidly under tensile stress, but close under compression."}, {"id": 47, "topic": "Ceramics, Polymers & Composites", "diff": "easy", "type": "Concept", "q": "Which polymer class can be repeatedly softened by heating and reshaped: thermoplastics or thermosets?", "a": "thermoplastics", "alt": ["thermoplastic"], "exp": "Thermoplastics have linear/branched chains; thermosets are heavily cross-linked networks that char instead of melting."}, {"id": 48, "topic": "Ceramics, Polymers & Composites", "diff": "medium", "type": "If You Change This", "q": "Increasing the percent crystallinity of a polymer generally increases its density and ___.", "a": "stiffness", "alt": ["strength", "modulus", "hardness"], "exp": "Tighter chain packing increases secondary bonding, raising density, modulus, and strength."}, {"id": 49, "topic": "Ceramics, Polymers & Composites", "diff": "medium", "type": "Graph Analysis", "svg": "compositeLoad", "q": "For the aligned fiber composite shown, is elastic modulus higher when loaded parallel or perpendicular to the fibers?", "a": "parallel", "alt": ["longitudinal", "along fibers"], "exp": "Parallel (isostrain) loading follows the upper-bound Rule of Mixtures: E_c = V_m E_m + V_f E_f."}, {"id": 50, "topic": "Ceramics, Polymers & Composites", "diff": "easy", "type": "Theory", "q": "In galvanic corrosion between two dissimilar metals in an electrolyte, which electrode corrodes faster?", "a": "anode", "alt": ["anodic", "less noble metal", "more reactive metal"], "exp": "Oxidation (corrosion) occurs at the anode; the more noble cathode is protected."}, {"id": 51, "topic": "Ceramics, Polymers & Composites", "diff": "easy", "type": "Material Choice", "q": "In galvanized steel, zinc acts as a ___ anode to protect the underlying steel.", "a": "sacrificial", "alt": ["sacrificial anode"], "exp": "Zinc is more anodic than iron, so it corrodes preferentially (cathodic protection)."}];
+  window.MATILLION_BANK = BANK;
+
+  const COLORS = [
+    { name: 'Coral Red', hex: '#ff4d6d', glow: 'rgba(255,77,109,0.78)' },
+    { name: 'Cyan Pulse', hex: '#5ce1e6', glow: 'rgba(92,225,230,0.78)' },
+    { name: 'Neon Lime', hex: '#7CFF6B', glow: 'rgba(124,255,107,0.78)' },
+    { name: 'Electric Gold', hex: '#FFD166', glow: 'rgba(255,209,102,0.78)' },
+    { name: 'Plasma Violet', hex: '#B57BFF', glow: 'rgba(181,123,255,0.78)' },
+    { name: 'Hot Orange', hex: '#FF8A3D', glow: 'rgba(255,138,61,0.78)' }
+  ];
+  const ACCS = ['none', 'hardhat', 'goggles', 'crown', 'tank'];
+
+  const SVGS = {
+    fe3c: `<svg viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+      <line x1="46" y1="145" x2="340" y2="145" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="46" y1="145" x2="46" y2="14" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="46" y1="98" x2="340" y2="98" stroke="#ff6b9d" stroke-width="2.2"/>
+      <text x="248" y="92" fill="#ff6b9d" font-size="10">727°C Eutectoid</text>
+      <line x1="46" y1="48" x2="340" y2="48" stroke="#ffd166" stroke-width="1.8" stroke-dasharray="4,3"/>
+      <text x="248" y="42" fill="#ffd166" font-size="10">1147°C Eutectic (4.30%)</text>
+      <path d="M46 128 L66 98 L46 72" fill="rgba(92,225,230,0.28)" stroke="#5ce1e6" stroke-width="2"/>
+      <text x="68" y="114" fill="#5ce1e6" font-size="9">α (max 0.022%)</text>
+      <path d="M66 98 L122 98 L175 48 L46 28" fill="none" stroke="#eef6ff" stroke-width="2"/>
+      <circle cx="122" cy="98" r="3.5" fill="#ff6b9d"/>
+      <text x="122" y="135" fill="#ff6b9d" font-size="9" text-anchor="middle">0.76% C</text>
+      <text x="112" y="68" fill="#fff" font-size="11">γ (Austenite)</text>
+      <text x="215" y="126" fill="#7cff6b" font-size="11">α + Fe3C</text>
+      <text x="195" y="166" fill="#eef6ff" font-size="11" text-anchor="middle">Composition (wt% C)</text>
+    </svg>`,
+    eutecticPbSn: `<svg viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+      <line x1="46" y1="145" x2="340" y2="145" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="46" y1="145" x2="46" y2="14" stroke="#98b4cc" stroke-width="2"/>
+      <path d="M46 32 L225 88 L340 62" fill="none" stroke="#5ce1e6" stroke-width="2.5"/>
+      <line x1="92" y1="88" x2="322" y2="88" stroke="#ffd166" stroke-width="2.2"/>
+      <circle cx="225" cy="88" r="4" fill="#ff4d6d"/>
+      <text x="190" y="34" fill="#fff" font-size="12">L (Liquid)</text>
+      <text x="225" y="80" fill="#ffd166" font-size="10" text-anchor="middle">183°C, 61.9 wt% Sn</text>
+      <text x="195" y="124" fill="#7cff6b" font-size="12" text-anchor="middle">α + β</text>
+      <text x="195" y="166" fill="#eef6ff" font-size="11" text-anchor="middle">Composition (wt% Sn)</text>
+    </svg>`,
+    ttt: `<svg viewBox="0 0 340 155" xmlns="http://www.w3.org/2000/svg">
+      <line x1="44" y1="130" x2="320" y2="130" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="44" y1="130" x2="44" y2="16" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="44" y1="38" x2="320" y2="38" stroke="#ffd166" stroke-dasharray="5,4" stroke-width="1.5"/>
+      <text x="242" y="32" fill="#ffd166" font-size="10">727°C Eutectoid</text>
+      <path d="M56 38 Q84 82 136 126" fill="none" stroke="#ff4d6d" stroke-width="3"/>
+      <path d="M92 38 Q128 82 204 126" fill="none" stroke="#5ce1e6" stroke-width="3"/>
+      <text x="64" y="95" fill="#fff" font-size="11">?</text>
+      <text x="132" y="95" fill="#5ce1e6" font-size="10">γ + P</text>
+      <text x="238" y="95" fill="#7cff6b" font-size="10">Pearlite</text>
+      <text x="182" y="149" fill="#eef6ff" font-size="11" text-anchor="middle">log(Time)</text>
+    </svg>`,
+    hallPetch: `<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg">
+      <line x1="48" y1="125" x2="295" y2="125" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="48" y1="125" x2="48" y2="18" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="56" y1="108" x2="275" y2="26" stroke="#ff4d6d" stroke-width="3.5"/>
+      <text x="170" y="144" fill="#eef6ff" font-size="11" text-anchor="middle">d^(-1/2) (mm^-1/2)</text>
+      <text x="16" y="72" fill="#eef6ff" font-size="11" transform="rotate(-90 16 72)" text-anchor="middle">Yield σ_y</text>
+    </svg>`,
+    stressStrain: `<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg">
+      <line x1="46" y1="126" x2="295" y2="126" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="46" y1="126" x2="46" y2="18" stroke="#98b4cc" stroke-width="2"/>
+      <path d="M46 126 L96 48 Q160 22 255 58" fill="none" stroke="#5ce1e6" stroke-width="3"/>
+      <text x="72" y="88" fill="#ffd166" font-size="10">Slope = ?</text>
+      <text x="170" y="144" fill="#eef6ff" font-size="11" text-anchor="middle">Strain ε</text>
+      <text x="16" y="72" fill="#eef6ff" font-size="11" transform="rotate(-90 16 72)" text-anchor="middle">Stress σ</text>
+    </svg>`,
+    snCurve: `<svg viewBox="0 0 340 150" xmlns="http://www.w3.org/2000/svg">
+      <line x1="46" y1="126" x2="320" y2="126" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="46" y1="126" x2="46" y2="18" stroke="#98b4cc" stroke-width="2"/>
+      <path d="M65 28 Q125 78 188 86 L310 86" fill="none" stroke="#5ce1e6" stroke-width="3"/>
+      <path d="M60 56 Q165 98 310 116" fill="none" stroke="#7cff6b" stroke-width="2.6"/>
+      <text x="235" y="79" fill="#5ce1e6" font-size="10">1045 Steel</text>
+      <text x="235" y="109" fill="#7cff6b" font-size="10">Al Alloy</text>
+      <text x="182" y="144" fill="#eef6ff" font-size="11" text-anchor="middle">log(Cycles N)</text>
+    </svg>`,
+    creepCurve: `<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg">
+      <line x1="46" y1="126" x2="295" y2="126" stroke="#98b4cc" stroke-width="2"/>
+      <line x1="46" y1="126" x2="46" y2="18" stroke="#98b4cc" stroke-width="2"/>
+      <path d="M46 108 Q76 82 118 76 L218 58 Q255 48 275 20" fill="none" stroke="#ff6b9d" stroke-width="3"/>
+      <text x="82" y="114" fill="#98b4cc" font-size="10">I</text>
+      <text x="168" y="114" fill="#5ce1e6" font-size="10">II (Constant slope)</text>
+      <text x="258" y="114" fill="#ffd166" font-size="10">III</text>
+      <text x="170" y="144" fill="#eef6ff" font-size="11" text-anchor="middle">Time t</text>
+    </svg>`,
+    spheroidite: `<svg viewBox="0 0 260 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="8" width="240" height="104" rx="8" fill="#dfe8ee" stroke="#334e68"/>
+      <circle cx="46" cy="36" r="9" fill="#475569"/><circle cx="88" cy="64" r="11" fill="#475569"/>
+      <circle cx="132" cy="34" r="8" fill="#475569"/><circle cx="164" cy="78" r="10" fill="#475569"/>
+      <circle cx="208" cy="46" r="12" fill="#475569"/><circle cx="66" cy="88" r="7" fill="#475569"/>
+    </svg>`,
+    dislocationPileup: `<svg viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
+      <line x1="210" y1="10" x2="210" y2="110" stroke="#ff4d6d" stroke-width="4"/>
+      <text x="218" y="26" fill="#ff4d6d" font-size="10">Grain Boundary</text>
+      <path d="M24 62 L52 62 L52 44 L76 44 L76 62 L100 62 L100 44 L124 44 L124 62 L148 62 L148 44 L172 44 L172 62 L198 62" fill="none" stroke="#5ce1e6" stroke-width="3"/>
+      <text x="64" y="92" fill="#eef6ff" font-size="10">Dislocations pile up</text>
+    </svg>`,
+    defects: `<svg viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
+      <g fill="#5ce1e6" opacity="0.85">
+        <circle cx="40" cy="35" r="11"/><circle cx="72" cy="35" r="11"/><circle cx="104" cy="35" r="11"/>
+        <circle cx="40" cy="68" r="11"/><circle cx="104" cy="68" r="11"/>
+        <circle cx="40" cy="100" r="11"/><circle cx="72" cy="100" r="11"/><circle cx="104" cy="100" r="11"/>
+      </g>
+      <circle cx="72" cy="68" r="11" fill="none" stroke="#ff4d6d" stroke-dasharray="3,2" stroke-width="2"/>
+      <text x="72" y="90" fill="#ff4d6d" font-size="9" text-anchor="middle">Missing atom</text>
+      <circle cx="222" cy="54" r="7" fill="#ffd166"/>
+      <circle cx="204" cy="40" r="11" fill="none" stroke="#ffd166"/><circle cx="238" cy="40" r="11" fill="none" stroke="#ffd166"/>
+      <circle cx="204" cy="72" r="11" fill="none" stroke="#ffd166"/><circle cx="238" cy="72" r="11" fill="none" stroke="#ffd166"/>
+      <text x="222" y="98" fill="#ffd166" font-size="9" text-anchor="middle">Void atom</text>
+    </svg>`,
+    millerPlane110: `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="70,120 170,120 170,40 70,40" fill="none" stroke="#98b4cc" stroke-width="1.5"/>
+      <polygon points="100,95 200,95 200,15 100,15" fill="none" stroke="#98b4cc" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <polygon points="70,120 200,95 200,15 70,40" fill="rgba(92,225,230,0.35)" stroke="#5ce1e6" stroke-width="2.5"/>
+      <text x="58" y="135" fill="#ffd166" font-size="11">a=1</text>
+      <text x="206" y="102" fill="#ffd166" font-size="11">b=1</text>
+      <text x="102" y="14" fill="#ffd166" font-size="11">c=∞</text>
+    </svg>`,
+    compositeLoad: `<svg viewBox="0 0 300 115" xmlns="http://www.w3.org/2000/svg">
+      <rect x="45" y="20" width="210" height="75" rx="6" fill="rgba(92,225,230,0.14)" stroke="#5ce1e6" stroke-width="2"/>
+      <line x1="45" y1="36" x2="255" y2="36" stroke="#ffd166" stroke-width="4"/>
+      <line x1="45" y1="58" x2="255" y2="58" stroke="#ffd166" stroke-width="4"/>
+      <line x1="45" y1="80" x2="255" y2="80" stroke="#ffd166" stroke-width="4"/>
+      <text x="150" y="110" fill="#eef6ff" font-size="10" text-anchor="middle">Aligned continuous fibers</text>
+    </svg>`
+  };
+
+  const state = {
+    username: localStorage.getItem('mat_user') || 'Krill',
+    colorIdx: Number(localStorage.getItem('mat_color') || 0),
+    acc: localStorage.getItem('mat_acc') || 'none',
+    questions: [], idx: 0, score: 0, depth: 0, results: [],
+    timer: 25, timerMax: 25, timerInt: null, phase: 'landing'
+  };
+
+  // Build scrolling world ruler & dashed depth zones
+  const ruler = document.getElementById('worldRuler');
+  for (let m = 0; m <= 3000; m += 100) {
+    const t = document.createElement('div');
+    t.className = 'ruler-tick';
+    t.style.top = (m * 2) + 'px';
+    t.textContent = '-' + m + 'm';
+    ruler.appendChild(t);
+  }
+  const ZONES = [
+    [150, 'PLANKTON · 150m'], [350, 'SCHOOLER · 350m'],
+    [700, 'RARE · 700m'], [1150, 'DEEP CUT · 1150m'], [1800, 'TRENCH · 1800m']
+  ];
+  const zoneWrap = document.getElementById('zoneLines');
+  ZONES.forEach(([m, label]) => {
+    const z = document.createElement('div');
+    z.className = 'zone-line';
+    z.style.top = (222 + m * 2) + 'px';
+    z.innerHTML = `<span>${label}</span>`;
+    zoneWrap.appendChild(z);
+  });
+
+  function krillSvg(hex, acc) {
+    let a = '';
+    if (acc === 'hardhat') a = `<path d="M16 14 Q28 4 42 14 Z" fill="#ffd166" stroke="#111" stroke-width="1.5"/>`;
+    if (acc === 'goggles') a = `<rect x="20" y="18" width="10" height="8" rx="2" fill="#5ce1e6" stroke="#fff"/><rect x="31" y="18" width="10" height="8" rx="2" fill="#5ce1e6" stroke="#fff"/>`;
+    if (acc === 'crown') a = `<polygon points="18,14 22,5 28,12 34,4 40,14" fill="#ffd166"/>`;
+    if (acc === 'tank') a = `<rect x="4" y="20" width="14" height="12" rx="4" fill="#94a3b8" stroke="#e2e8f0"/>`;
+    return `<svg class="krill-svg" viewBox="0 0 80 56" xmlns="http://www.w3.org/2000/svg">
+      <path d="M44 18 Q56 9 66 14" fill="none" stroke="${hex}" stroke-width="2"/>
+      <path d="M12 32 Q28 14 54 22 Q65 26 72 30 Q60 36 48 36 Q32 45 12 32 Z" fill="${hex}"/>
+      <path d="M14 34 L4 44 L18 40 Z" fill="${hex}" opacity="0.85"/>
+      <circle cx="54" cy="24" r="3.4" fill="#07111e"/><circle cx="55" cy="23" r="1.2" fill="#fff"/>
+      ${a}
+    </svg>`;
+  }
+
+  function applyCustom() {
+    const c = COLORS[state.colorIdx] || COLORS[0];
+    document.documentElement.style.setProperty('--krill-color', c.hex);
+    document.documentElement.style.setProperty('--krill-glow', c.glow);
+    const nm = (state.username || 'Krill').trim() || 'Krill';
+    document.getElementById('previewName').textContent = nm.toUpperCase();
+    document.getElementById('diverTag').textContent = nm.toUpperCase();
+    const s = krillSvg(c.hex, state.acc);
+    document.getElementById('previewSvg').innerHTML = s;
+    document.getElementById('diverSvg').innerHTML = s;
+    localStorage.setItem('mat_user', nm);
+    localStorage.setItem('mat_color', String(state.colorIdx));
+    localStorage.setItem('mat_acc', state.acc);
+  }
+
+  // Init customizer
+  const uIn = document.getElementById('usernameInput');
+  uIn.value = state.username;
+  uIn.addEventListener('input', () => { state.username = uIn.value.slice(0, 16); applyCustom(); });
+  const swRow = document.getElementById('swatchRow');
+  COLORS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch' + (i === state.colorIdx ? ' active' : '');
+    b.style.background = c.hex;
+    b.onclick = () => { state.colorIdx = i; swRow.querySelectorAll('.swatch').forEach((e, j) => e.classList.toggle('active', j === i)); applyCustom(); };
+    swRow.appendChild(b);
+  });
+  const acRow = document.getElementById('accChips');
+  ACCS.forEach(ac => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip' + (ac === state.acc ? ' active' : '');
+    b.textContent = ac;
+    b.onclick = () => { state.acc = ac; acRow.querySelectorAll('.chip').forEach(e => e.classList.toggle('active', e.textContent === ac)); applyCustom(); };
+    acRow.appendChild(b);
+  });
+  const tSel = document.getElementById('topicSelect');
+  [...new Set(BANK.map(q => q.topic))].forEach(t => {
+    const o = document.createElement('option'); o.value = t; o.textContent = t; tSel.appendChild(o);
+  });
+  applyCustom();
+
+  // Fuzzy closeness grading
+  const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
+  function lev(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++)
+      for (let j = 1; j <= b.length; j++)
+        dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+    return dp[a.length][b.length];
+  }
+  function grade(raw, q) {
+    const u = norm(raw);
+    if (!u) return { pts: 0, sink: 0, tier: 'NOTHING LANDED' };
+    const cands = [q.a, ...(q.alt || [])].map(norm);
+    for (const c of cands) if (u === c) return { pts: 100, sink: 260, tier: 'TRENCH' };
+    let best = 0;
+    for (const c of cands) {
+      if (!c) continue;
+      best = Math.max(best, 1 - lev(u, c) / Math.max(u.length, c.length));
+      const ut = new Set(u.split(' ')), ct = c.split(' ').filter(x => x.length > 2);
+      if (ct.length) best = Math.max(best, (ct.filter(x => ut.has(x)).length / ct.length) * 0.9);
+    }
+    if (best >= 0.72) return { pts: 100, sink: 260, tier: 'DEEP CUT' };
+    if (best >= 0.52) return { pts: 70, sink: 180, tier: 'RARE' };
+    if (best >= 0.38) return { pts: 35, sink: 95, tier: 'SCHOOLER' };
+    return { pts: 0, sink: 0, tier: 'NOTHING LANDED' };
+  }
+
+  function spawnBubbleStream(count = 20) {
+    const fx = document.getElementById('fxLayer');
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        const b = document.createElement('div');
+        b.className = 'bubble';
+        const sz = 4 + Math.random() * 8;
+        b.style.width = sz + 'px'; b.style.height = sz + 'px';
+        b.style.left = (window.innerWidth / 2 + (Math.random() - 0.5) * 140) + 'px';
+        b.style.top = (window.innerHeight * 0.65 + Math.random() * 80) + 'px';
+        b.style.setProperty('--dx', ((Math.random() - 0.5) * 60) + 'px');
+        fx.appendChild(b);
+        setTimeout(() => b.remove(), 1550);
+      }, i * 55);
+    }
+  }
+
+  function animateCounter(el, from, to, suffix, ms = 1400) {
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / ms);
+      const val = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+      el.textContent = val + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function setCameraDepth(meters) {
+    const px = Math.min(5400, meters * 1.9);
+    document.documentElement.style.setProperty('--cam-y', px + 'px');
+  }
+
+  function renderDots() {
+    const wrap = document.getElementById('progressDots');
+    wrap.innerHTML = '';
+    state.questions.forEach((_, i) => {
+      const d = document.createElement('div');
+      d.className = 'p-dot' + (i < state.idx ? ' done' : i === state.idx ? ' curr' : '');
+      wrap.appendChild(d);
+    });
+  }
+
+  function showOnly(id) {
+    ['landingScreen', 'promptScreen', 'sinkingScreen', 'revealScreen', 'resultsScreen'].forEach(k => {
+      document.getElementById(k).classList.toggle('hidden', k !== id);
+    });
+  }
+
+  function showPrompt() {
+    const q = state.questions[state.idx];
+    state.phase = 'prompt';
+    renderDots();
+    document.getElementById('promptNum').textContent = `PROMPT ${state.idx + 1} OF ${state.questions.length}`;
+    document.getElementById('promptMeta').textContent = `${q.topic} · ${q.diff.toUpperCase()}`;
+    document.getElementById('promptText').textContent = q.q;
+    const dBox = document.getElementById('diagramBox');
+    if (q.svg && SVGS[q.svg]) {
+      dBox.innerHTML = SVGS[q.svg]; dBox.classList.remove('hidden');
+    } else {
+      dBox.classList.add('hidden');
+    }
+    showOnly('promptScreen');
+    document.getElementById('descendDock').classList.add('hidden');
+    document.getElementById('inputDock').classList.remove('hidden');
+    const inp = document.getElementById('answerInput');
+    inp.value = ''; inp.focus();
+    document.getElementById('diver').className = 'diver';
+
+    clearInterval(state.timerInt);
+    state.timerMax = Number(document.getElementById('timerSelect').value) || 0;
+    const ring = document.getElementById('timerRing');
+    if (!state.timerMax) { ring.textContent = '∞'; return; }
+    state.timer = state.timerMax;
+    ring.textContent = String(state.timer);
+    state.timerInt = setInterval(() => {
+      if (state.phase !== 'prompt') return;
+      state.timer -= 1;
+      ring.textContent = String(Math.max(0, state.timer));
+      if (state.timer <= 0) { clearInterval(state.timerInt); executeDive(''); }
+    }, 1000);
+  }
+
+  function executeDive(overrideVal) {
+    if (state.phase !== 'prompt') return;
+    state.phase = 'sinking';
+    clearInterval(state.timerInt);
+    const q = state.questions[state.idx];
+    const userVal = overrideVal !== undefined ? overrideVal : document.getElementById('answerInput').value;
+    const g = grade(userVal, q);
+
+    const oldScore = state.score, oldDepth = state.depth;
+    state.score += g.pts;
+    state.depth += g.sink;
+    state.results.push({ q, userVal, ...g });
+
+    document.getElementById('inputDock').classList.add('hidden');
+    document.getElementById('sinkPill').textContent = userVal ? `"${userVal.toUpperCase()}" ▼` : 'TIME UP';
+    showOnly('sinkingScreen');
+
+    const diver = document.getElementById('diver');
+    if (g.sink > 0) {
+      diver.className = 'diver diving';
+      spawnBubbleStream(24);
+      setCameraDepth(state.depth);
+      animateCounter(document.getElementById('hudDepth'), oldDepth, state.depth, 'm', 1650);
+      animateCounter(document.getElementById('hudScore'), oldScore, state.score, '', 1650);
+    }
+
+    setTimeout(() => {
+      state.phase = 'reveal';
+      diver.className = 'diver landed';
+      document.getElementById('tierTitle').textContent = g.tier;
+      document.getElementById('revealUserAns').textContent = userVal ? `"${userVal}"` : 'No answer submitted';
+      document.getElementById('revealPts').textContent = `+${g.pts} PTS · sink ${g.sink}m`;
+      document.getElementById('revealExp').innerHTML =
+        `<strong>Official Answer:</strong> ${q.a}<br/><strong>Explanation:</strong> ${q.exp}`;
+      showOnly('revealScreen');
+      const isLast = state.idx + 1 >= state.questions.length;
+      document.getElementById('descendBtn').textContent = isLast ? 'SURFACE RESULTS ▲' : 'DESCEND ▼';
+      document.getElementById('descendDock').classList.remove('hidden');
+    }, g.sink > 0 ? 1550 : 600);
+  }
+
+  function showResults() {
+    state.phase = 'results';
+    document.getElementById('descendDock').classList.add('hidden');
+    showOnly('resultsScreen');
+    const maxPts = state.questions.length * 100;
+    document.getElementById('resScore').textContent = `${state.score} / ${maxPts} PTS`;
+    document.getElementById('resSummary').textContent = `${state.username} dove to -${state.depth}m.`;
+    const log = document.getElementById('diveLog');
+    log.innerHTML = '';
+    state.results.forEach((r, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'background:rgba(4,12,24,0.85);border:1px solid rgba(92,225,230,0.22);border-radius:10px;padding:10px 12px;font-size:13px;';
+      row.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;"><strong>#${i+1} ${r.q.q}</strong><span style="color:var(--cyan);white-space:nowrap;">+${r.pts} (${r.tier})</span></div>
+        <div style="color:var(--muted);margin-top:4px;">You: "${r.userVal || '—'}" · Official: <strong>${r.q.a}</strong> — ${r.q.exp}</div>`;
+      log.appendChild(row);
+    });
+  }
+
+  function startGame() {
+    const cnt = Number(document.getElementById('qCountSelect').value) || 7;
+    const diff = document.getElementById('diffSelect').value;
+    const topic = document.getElementById('topicSelect').value;
+    let pool = BANK.slice();
+    if (topic !== 'all') pool = pool.filter(q => q.topic === topic);
+    if (diff !== 'mixed') pool = pool.filter(q => q.diff === diff);
+    if (!pool.length) pool = BANK.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    state.questions = pool.slice(0, Math.min(cnt, pool.length));
+    state.idx = 0; state.score = 0; state.depth = 0; state.results = [];
+    document.getElementById('hudDepth').textContent = '0m';
+    document.getElementById('hudScore').textContent = '0';
+    setCameraDepth(0);
+    document.getElementById('hudBar').classList.remove('hidden');
+    document.getElementById('diver').classList.remove('hidden');
+    showPrompt();
+  }
+
+  document.getElementById('startBtn').onclick = startGame;
+  document.getElementById('diveBtn').onclick = () => executeDive();
+  document.getElementById('answerInput').addEventListener('keydown', e => { if (e.key === 'Enter') executeDive(); });
+  document.getElementById('descendBtn').onclick = () => {
+    if (state.idx + 1 >= state.questions.length) showResults();
+    else { state.idx += 1; showPrompt(); }
+  };
+  document.getElementById('againBtn').onclick = startGame;
+  document.getElementById('homeBtn').onclick = () => {
+    document.getElementById('hudBar').classList.add('hidden');
+    document.getElementById('diver').classList.add('hidden');
+    setCameraDepth(0); showOnly('landingScreen');
+  };
+  document.getElementById('copyBtn').onclick = async () => {
+    const txt = `ENGINEERING MATILLION — ${state.username}: ${state.score}/${state.questions.length * 100} PTS (-${state.depth}m)`;
+    try { await navigator.clipboard.writeText(txt); } catch (_) {}
+    document.getElementById('copyBtn').textContent = 'COPIED!';
+    setTimeout(() => document.getElementById('copyBtn').textContent = 'COPY RESULT', 1400);
+  };
+})();
+</script>
+</body>
+</html>
